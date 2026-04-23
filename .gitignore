@@ -15,3 +15,6 @@ xcuserdata/
 
 # Misc
 *.swp
+
+# TestFlight / App Store Connect credentials (never commit)
+tools/.testflight-config.sh
