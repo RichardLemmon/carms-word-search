@@ -27,8 +27,13 @@ struct CustomSubjectEditor: View {
                     .font(.system(.body, design: .monospaced))
                     .autocorrectionDisabled(true)
                     .textInputAutocapitalization(.characters)
-                Text("Uppercase letters only, 2–10 letters each. Need at least 30.")
-                    .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Letters only, 2–10 letters each. Spaces and accents are stripped. Need at least 6 words.")
+                    Text("• 6+ works on the Small grid (8×8)")
+                    Text("• 9+ works on Medium (12×12)")
+                    Text("• 12+ works on Full (16×16)")
+                }
+                .font(.caption).foregroundStyle(.secondary)
             }
             if !validationIssues.isEmpty {
                 Section {
@@ -57,10 +62,17 @@ struct CustomSubjectEditor: View {
         }
     }
 
+    /// Uppercase, letters-only, stripped of whitespace / accents / apostrophes so real names
+    /// (e.g. "O'Brien", "José", "Mary Ann") round-trip to grid-safe "OBRIEN" / "JOSE" /
+    /// "MARYANN".
     private var sanitizedWords: [String] {
         wordsText
             .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces).uppercased() }
+            .map { line -> String in
+                let folded = line.folding(options: .diacriticInsensitive, locale: .current)
+                let letters = folded.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+                return String(String.UnicodeScalarView(letters)).uppercased()
+            }
             .filter { !$0.isEmpty }
     }
 
@@ -70,8 +82,8 @@ struct CustomSubjectEditor: View {
             issues.append("Subject name is required.")
         }
         let words = sanitizedWords
-        if words.count < 30 {
-            issues.append("Need at least 30 words (have \(words.count)).")
+        if words.count < 6 {
+            issues.append("Need at least 6 words (have \(words.count)).")
         }
         for w in words {
             if !(2...10).contains(w.count) {

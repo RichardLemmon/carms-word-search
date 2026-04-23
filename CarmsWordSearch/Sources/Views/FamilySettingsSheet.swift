@@ -64,6 +64,9 @@ struct FamilySettingsSheet: View {
                         } label: {
                             HStack {
                                 Text("❤ \(subject.name)")
+                                    .foregroundStyle(.primary)
+                                Text("(\(subject.words.count))")
+                                    .foregroundStyle(.secondary)
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .foregroundStyle(.secondary)
@@ -71,11 +74,11 @@ struct FamilySettingsSheet: View {
                         }
                     }
                     Button {
-                        let new = Subject(id: UUID().uuidString, name: "New Subject", words: [], isCustom: true)
-                        customSubjects.append(new)
-                        editingSubject = new
+                        // Create a blank draft — NOT yet appended to customSubjects.
+                        // onSave will append it if the caregiver commits.
+                        editingSubject = Subject(id: UUID().uuidString, name: "", words: [], isCustom: true)
                     } label: {
-                        Label("Add Subject", systemImage: "plus.circle.fill")
+                        Label("Create Game Subject", systemImage: "plus.circle.fill")
                     }
                 }
             }
@@ -86,21 +89,24 @@ struct FamilySettingsSheet: View {
                 }
             }
             .sheet(item: $editingSubject) { subject in
+                let isExisting = customSubjects.contains(where: { $0.id == subject.id })
                 NavigationStack {
                     CustomSubjectEditor(
                         subject: subject,
                         onSave: { updated in
-                            if let index = customSubjects.firstIndex(where: { $0.id == subject.id }) {
+                            if let index = customSubjects.firstIndex(where: { $0.id == updated.id }) {
                                 customSubjects[index] = updated
+                            } else {
+                                customSubjects.append(updated)
                             }
                             editingSubject = nil
                         },
-                        onDelete: {
+                        onDelete: isExisting ? {
                             customSubjects.removeAll(where: { $0.id == subject.id })
                             editingSubject = nil
-                        }
+                        } : nil
                     )
-                    .navigationTitle("Edit Subject")
+                    .navigationTitle(isExisting ? "Edit Subject" : "New Game Subject")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Cancel") { editingSubject = nil }

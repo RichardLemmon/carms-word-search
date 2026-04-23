@@ -22,6 +22,29 @@ final class GameStateTests: XCTestCase {
         XCTAssertEqual(state.grid.count, 12)
     }
 
+    func testStartPuzzleAutoDowngradesWhenPoolTooSmall() {
+        // 7-word custom subject, user requested Full (wants 12). Should play on Small (6).
+        let grandkids = Subject(
+            id: "grandkids", name: "Grandkids",
+            words: ["EMMA","LUCAS","AIDEN","OLIVIA","SOPHIA","NOAH","LIAM"],
+            isCustom: true
+        )
+        let state = GameState()
+        state.startNewPuzzle(subject: grandkids, directionSet: .eightWay, gridSize: .full, seed: 1)
+        XCTAssertEqual(state.placements.count, 6)
+        XCTAssertEqual(state.grid.count, 8)
+    }
+
+    func testLargestFittingSizeTable() {
+        XCTAssertEqual(GameState.largestFittingSize(for: 6, requested: .full), .small)
+        XCTAssertEqual(GameState.largestFittingSize(for: 8, requested: .full), .small)
+        XCTAssertEqual(GameState.largestFittingSize(for: 9, requested: .full), .medium)
+        XCTAssertEqual(GameState.largestFittingSize(for: 11, requested: .full), .medium)
+        XCTAssertEqual(GameState.largestFittingSize(for: 12, requested: .full), .full)
+        XCTAssertEqual(GameState.largestFittingSize(for: 100, requested: .small), .small)
+        XCTAssertEqual(GameState.largestFittingSize(for: 100, requested: .medium), .medium)
+    }
+
     func testStartPuzzleSmallGrid() {
         let state = GameState()
         state.startNewPuzzle(subject: animalSubject(), directionSet: .eightWay, gridSize: .small, seed: 42)

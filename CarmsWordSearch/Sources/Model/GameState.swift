@@ -26,7 +26,9 @@ final class GameState: ObservableObject {
     }
 
     /// Generates a puzzle for `subject`. If `seed` is nil, one is chosen randomly.
-    /// If generation fails for a given seed, tries up to `maxAttempts` increments.
+    /// If the subject has fewer words than `gridSize` wants, auto-downgrades to the
+    /// largest size that fits — so a 7-word "Grandkids" list plays on Small (8x8) even if
+    /// the setting says Full. If generation fails, retries up to `maxAttempts` seeds.
     func startNewPuzzle(
         subject: Subject,
         directionSet: DirectionSet,
@@ -34,20 +36,21 @@ final class GameState: ObservableObject {
         seed: UInt64? = nil,
         maxAttempts: Int = 10
     ) {
+        let effectiveSize = Self.largestFittingSize(for: subject.words.count, requested: gridSize)
         let baseSeed = seed ?? UInt64.random(in: 0..<UInt64.max)
         var result: GridGenerator.GenerateResult?
         for attempt in 0..<UInt64(maxAttempts) {
             result = GridGenerator.generate(
                 wordPool: subject.words,
-                size: gridSize.cellsPerSide,
+                size: effectiveSize.cellsPerSide,
                 directions: directionSet.allowed,
                 seed: baseSeed &+ attempt,
-                targetWordCount: gridSize.targetWordCount
+                targetWordCount: effectiveSize.targetWordCount
             )
             if result != nil { break }
         }
         guard let result else {
-            preconditionFailure("Could not generate puzzle for subject \(subject.id) at gridSize \(gridSize) after \(maxAttempts) seed attempts")
+            preconditionFailure("Could not generate puzzle for subject \(subject.id) at gridSize \(effectiveSize) after \(maxAttempts) seed attempts")
         }
         self.subject = subject
         self.grid = result.grid
@@ -81,6 +84,19 @@ final class GameState: ObservableObject {
             currentHint = nil
             hintExpireWorkItem?.cancel()
         }
+    }
+
+    /// Largest `GridSize` not larger than `requested` whose `targetWordCount` fits in
+    /// `poolCount`. Falls back to `.small` even if the pool is tiny (the generate call
+    /// itself may then fail and trigger a retry).
+    static func largestFittingSize(for poolCount: Int, requested: GridSize) -> GridSize {
+        let ordered: [GridSize] = [.full, .medium, .small]
+        // Consider only sizes not larger than `requested`.
+        let allowed = ordered.filter { $0.cellsPerSide <= requested.cellsPerSide }
+        for size in allowed {
+            if size.targetWordCount <= poolCount { return size }
+        }
+        return .small
     }
 
     private func scheduleHintExpiry() {
