@@ -1,0 +1,53 @@
+name: CarmsWordSearch
+options:
+  bundleIdPrefix: com.rlemmon
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  CarmsWordSearch:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: CarmsWordSearch/Sources
+      - path: CarmsWordSearch/Resources
+        buildPhase: resources
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        INFOPLIST_FILE: CarmsWordSearch/Resources/Info.plist
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTED_PLATFORMS: "iphonesimulator iphoneos"
+        SUPPORTS_MAC_CATALYST: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: com.rlemmon.CarmsWordSearch
+  CarmsWordSearchTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: CarmsWordSearch/Tests/CarmsWordSearchTests
+    dependencies:
+      - target: CarmsWordSearch
+    settings:
+      base:
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/CarmsWordSearch.app/CarmsWordSearch"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.rlemmon.CarmsWordSearchTests
+schemes:
+  CarmsWordSearch:
+    build:
+      targets:
+        CarmsWordSearch: all
+        CarmsWordSearchTests: [test]
+    test:
+      targets:
+        - CarmsWordSearchTests

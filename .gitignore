@@ -1,0 +1,17 @@
+# Xcode
+build/
+DerivedData/
+*.xcodeproj
+!*.xcodeproj/project.pbxproj
+
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+Packages/
+*.xcodeproj/*.xcworkspace
+xcuserdata/
+
+# Misc
+*.swp
