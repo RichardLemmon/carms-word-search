@@ -19,7 +19,7 @@ enum SelectionValidator {
     }
 
     /// If the line from `from` to `to` spells a placed word (forward, or reverse when allowed),
-    /// returns that placement. Otherwise nil.
+    /// returns that placement. Otherwise nil. Returns nil if any cell falls outside `grid`.
     static func match(
         from: GridCell,
         to: GridCell,
@@ -28,6 +28,11 @@ enum SelectionValidator {
         allowBackwards: Bool
     ) -> WordPlacement? {
         guard let cells = line(from: from, to: to) else { return nil }
+        let rows = grid.count
+        let cols = grid.first?.count ?? 0
+        for c in cells where c.row < 0 || c.row >= rows || c.col < 0 || c.col >= cols {
+            return nil
+        }
         let read = String(cells.map { grid[$0.row][$0.col] })
         for p in placements {
             if read == p.word {
@@ -44,13 +49,19 @@ enum SelectionValidator {
 extension SelectionValidator {
 
     /// For drag input: given a start cell and the cell the finger is currently over,
-    /// return the nearest cell along an allowed direction. Clamps to the grid.
+    /// return the nearest cell along an allowed direction. Clamps to the grid. Returns
+    /// `start` when `allowedDirections` is empty.
+    ///
+    /// Tie-break: when two directions share the highest dot-product score (e.g., raw
+    /// vector falls exactly between `.right` and `.downRight`), the first one in
+    /// `allowedDirections` wins.
     static func snappedEnd(
         from start: GridCell,
         toward raw: GridCell,
         allowedDirections: [Direction],
         gridSize: Int
     ) -> GridCell {
+        guard !allowedDirections.isEmpty else { return start }
         let dr = raw.row - start.row
         let dc = raw.col - start.col
         if dr == 0 && dc == 0 { return start }

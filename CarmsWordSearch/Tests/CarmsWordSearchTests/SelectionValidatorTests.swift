@@ -126,4 +126,51 @@ final class SelectionValidatorTests: XCTestCase {
                                                     gridSize: 16)
         XCTAssertEqual(snapped, GridCell(row: 0, col: 0))
     }
+
+    // Hardening: empty allowedDirections must not crash.
+    func testSnapWithEmptyDirectionsReturnsStart() {
+        let snapped = SelectionValidator.snappedEnd(from: GridCell(row: 3, col: 3),
+                                                    toward: GridCell(row: 5, col: 5),
+                                                    allowedDirections: [],
+                                                    gridSize: 16)
+        XCTAssertEqual(snapped, GridCell(row: 3, col: 3))
+    }
+
+    // Under a restricted direction set, a diagonal-looking drag snaps to the nearest orthogonal.
+    func testSnapUnderFourWayDiagonalDragSnapsToOrthogonal() {
+        let snapped = SelectionValidator.snappedEnd(from: GridCell(row: 4, col: 4),
+                                                    toward: GridCell(row: 7, col: 7),
+                                                    allowedDirections: DirectionSet.fourWay.allowed,
+                                                    gridSize: 16)
+        let validEnds = [GridCell(row: 4, col: 7), GridCell(row: 7, col: 4)]
+        XCTAssertTrue(validEnds.contains(snapped), "got \(snapped)")
+    }
+
+    func testNegativeDiagonalLine() {
+        let line = SelectionValidator.line(from: GridCell(row: 3, col: 3), to: GridCell(row: 0, col: 0))
+        XCTAssertEqual(line, [
+            GridCell(row: 3, col: 3), GridCell(row: 2, col: 2),
+            GridCell(row: 1, col: 1), GridCell(row: 0, col: 0),
+        ])
+    }
+
+    // Hardening: match must not crash when the line runs off the grid.
+    func testMatchReturnsNilWhenLineLeavesGrid() {
+        let grid: [[Character]] = [
+            Array("CATXX"),
+            Array("XXXXX"),
+            Array("XXXXX"),
+            Array("XXXXX"),
+            Array("XXXXX"),
+        ]
+        let placements = [WordPlacement(word: "CAT", start: GridCell(row: 0, col: 0), direction: .right)]
+        let hit = SelectionValidator.match(
+            from: GridCell(row: -1, col: 0),
+            to: GridCell(row: -1, col: 2),
+            grid: grid,
+            placements: placements,
+            allowBackwards: true
+        )
+        XCTAssertNil(hit)
+    }
 }
