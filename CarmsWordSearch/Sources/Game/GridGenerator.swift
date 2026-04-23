@@ -41,8 +41,11 @@ extension GridGenerator {
         let placements: [WordPlacement]
     }
 
-    /// Generates a word-search grid of `size`x`size` containing 12 placed words drawn from `wordPool`.
-    /// Uses `seed` for determinism.
+    /// Generates a word-search grid of `size`x`size` containing `targetWordCount` placed words
+    /// drawn from `wordPool`. Uses `seed` for determinism.
+    ///
+    /// Returns `nil` when the pool + grid size + direction set cannot accommodate the target
+    /// count. Callers (e.g. `GameState`) can retry with a different seed.
     static func generate(
         wordPool: [String],
         size: Int,
@@ -50,12 +53,13 @@ extension GridGenerator {
         seed: UInt64,
         targetWordCount: Int = 12,
         placementAttempts: Int = 150
-    ) -> GenerateResult {
+    ) -> GenerateResult? {
         precondition(wordPool.count >= targetWordCount, "wordPool must have at least \(targetWordCount) words")
         precondition(!directions.isEmpty, "at least one direction required")
 
         let rng = GKMersenneTwisterRandomSource(seed: seed)
 
+        // Shuffle first (deterministic tie-break among equal-length words), then sort longest-first.
         var candidates = shuffled(wordPool, using: rng)
         candidates.sort { $0.count > $1.count }
 
@@ -71,8 +75,9 @@ extension GridGenerator {
             placements.append(placement)
         }
 
-        precondition(placements.count == targetWordCount,
-                     "Could not place \(targetWordCount) words from pool of \(wordPool.count). Try a larger pool or smaller grid.")
+        guard placements.count == targetWordCount else {
+            return nil
+        }
 
         fillEmptyCells(in: &grid, rng: rng)
 
