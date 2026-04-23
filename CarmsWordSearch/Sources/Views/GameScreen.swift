@@ -2,6 +2,19 @@ import SwiftUI
 import SpriteKit
 import Combine
 
+/// Lazy holder so the `GridSceneHost` is created once per `GameScreen` instance and
+/// survives SwiftUI body re-evaluations without being reset.
+final class GridSceneHostHolder: ObservableObject {
+    var host: GridSceneHost?
+
+    func build(state: GameState, settings: AppSettings) -> GridSceneHost {
+        if let existing = host { return existing }
+        let made = GridSceneHost(state: state, settings: settings)
+        host = made
+        return made
+    }
+}
+
 struct GameScreen: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var state: GameState
@@ -11,7 +24,7 @@ struct GameScreen: View {
     @State private var showSettings = false
     @State private var showCompletion = false
     @State private var showGreeting = true
-    @State private var sceneHost: GridSceneHost? = nil
+    @StateObject private var holder = GridSceneHostHolder()
 
     var body: some View {
         GeometryReader { geo in
@@ -65,7 +78,7 @@ struct GameScreen: View {
         .onChange(of: state.isComplete) { _, complete in
             if complete {
                 Feedback.shared.celebrate()
-                sceneHost?.celebrate()
+                holder.host?.celebrate()
                 showCompletion = true
                 state.pauseIdleTimer()
             }
@@ -102,23 +115,16 @@ struct GameScreen: View {
     }
 
     private var gridView: some View {
-        SpriteView(scene: makeOrReuseScene(), options: [.ignoresSiblingOrder])
+        SpriteView(scene: holder.build(state: state, settings: settings), options: [.ignoresSiblingOrder])
             .ignoresSafeArea(.keyboard)
     }
 
-    private func makeOrReuseScene() -> SKScene {
-        if let existing = sceneHost {
-            return existing
-        }
-        let host = GridSceneHost(state: state, settings: settings)
-        sceneHost = host
-        return host
-    }
-
     private func refreshScene() {
-        sceneHost?.grid = state.grid
-        sceneHost?.placements = state.placements
-        sceneHost?.rebuild()
+        guard let host = holder.host else { return }
+        host.grid = state.grid
+        host.placements = state.placements
+        host.rebuild()
+        host.reapplyDisplayState()
     }
 
     private func scheduleGreetingFade() {
@@ -164,6 +170,16 @@ final class GridSceneHost: GridScene, GridSceneDelegate {
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError() }
+
+    override func reapplyDisplayState() {
+        guard let state = gameState else { return }
+        for p in state.placements where state.foundWords.contains(p.word) {
+            applyLock(for: p, colorIndex: state.colorIndex[p.word] ?? 0)
+        }
+        if let hint = state.currentHint {
+            showHint(for: hint, colorIndex: state.colorIndex[hint.word] ?? 0)
+        }
+    }
 
     // MARK: GridSceneDelegate
     func gridScene(_ scene: GridScene, didFind placement: WordPlacement) {

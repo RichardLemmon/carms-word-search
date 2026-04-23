@@ -58,6 +58,14 @@ class GridScene: SKScene {
     override func didChangeSize(_ oldSize: CGSize) {
         guard size != .zero, !grid.isEmpty else { return }
         rebuild()
+        reapplyDisplayState()
+    }
+
+    /// Re-applies found-word lock colors and any active hint glow. Called after the grid
+    /// is rebuilt (e.g., on rotation) so visual state persists across layout changes.
+    /// Subclasses with access to the authoritative state override this to reapply.
+    func reapplyDisplayState() {
+        // Default: no state to restore. `GridSceneHost` overrides.
     }
 
     func rebuild() {
@@ -149,7 +157,8 @@ class GridScene: SKScene {
         guard let cell = cell(atScenePoint: t.location(in: self)) else { return }
         delegateGrid?.gridSceneUserInteracted(self)
 
-        if inputMode == .tapTap {
+        switch inputMode {
+        case .tapTap:
             if startCell == nil {
                 startCell = cell
                 letterNodes[cell.row][cell.col].setTransientHighlight(.systemGray3)
@@ -160,8 +169,27 @@ class GridScene: SKScene {
                 finalizeSelection(from: startCell!, to: cell)
                 startCell = nil
             }
-        } else {
-            // .drag or .both — begin drag path.
+
+        case .drag:
+            startCell = cell
+            didDrag = false
+
+        case .both:
+            // If a previous touchesEnded promoted a first tap (startCell is set but no
+            // drag was ever tracked), complete the tap-tap pair now.
+            if let prevStart = startCell {
+                if prevStart == cell {
+                    clearTransientHighlights()
+                    startCell = nil
+                } else {
+                    finalizeSelection(from: prevStart, to: cell)
+                    startCell = nil
+                }
+                liveEnd = nil
+                didDrag = false
+                return
+            }
+            // Fresh touch — start a drag path. May be promoted to tap-tap on touchesEnded.
             startCell = cell
             didDrag = false
         }
@@ -183,24 +211,25 @@ class GridScene: SKScene {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard inputMode != .tapTap else { return }
-        defer {
-            startCell = nil
-            liveEnd = nil
-        }
         guard let start = startCell else { return }
         let end = liveEnd ?? start
 
         if inputMode == .both && !didDrag {
-            // Treat as first tap of a tap-tap sequence.
+            // Promote to first tap of a tap-tap sequence: keep startCell set, show its
+            // transient highlight, and wait for the next touch to complete the pair.
+            // (Subsequent taps are handled by touchesBegan via the inputMode == .both
+            // branch of the tap-tap protocol below.)
             clearTransientHighlights()
             letterNodes[start.row][start.col].setTransientHighlight(.systemGray3)
-            // Re-seed startCell outside the defer so the next touch continues as tap-tap.
-            self.startCell = start
-            self.liveEnd = nil
+            liveEnd = nil
+            didDrag = false
             return
         }
 
         finalizeSelection(from: start, to: end)
+        startCell = nil
+        liveEnd = nil
+        didDrag = false
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
