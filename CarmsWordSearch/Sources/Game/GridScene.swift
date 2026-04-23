@@ -128,14 +128,15 @@ class GridScene: SKScene {
         }
     }
 
+    /// Glows only the first letter of the placement (true start). The word's direction and
+    /// length aren't revealed — just where to begin looking.
     func showHint(for placement: WordPlacement, colorIndex: Int) {
         stopHint()
         guard !letterNodes.isEmpty else { return }
         hintedPlacement = placement
         let color = WordPalette.color(forIndex: colorIndex)
-        for c in placement.cells() {
-            letterNodes[c.row][c.col].startGlow(tint: color)
-        }
+        let start = placement.start
+        letterNodes[start.row][start.col].startGlow(tint: color)
     }
 
     func stopHint() {
@@ -143,9 +144,8 @@ class GridScene: SKScene {
             hintedPlacement = nil
             return
         }
-        for c in p.cells() {
-            letterNodes[c.row][c.col].stopGlow()
-        }
+        let start = p.start
+        letterNodes[start.row][start.col].stopGlow()
         hintedPlacement = nil
     }
 
