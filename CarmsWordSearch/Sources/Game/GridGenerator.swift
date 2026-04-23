@@ -33,3 +33,87 @@ enum GridGenerator {
         }
     }
 }
+
+extension GridGenerator {
+
+    struct GenerateResult: Equatable {
+        let grid: [[Character]]
+        let placements: [WordPlacement]
+    }
+
+    /// Generates a word-search grid of `size`x`size` containing 12 placed words drawn from `wordPool`.
+    /// Uses `seed` for determinism.
+    static func generate(
+        wordPool: [String],
+        size: Int,
+        directions: [Direction],
+        seed: UInt64,
+        targetWordCount: Int = 12,
+        placementAttempts: Int = 150
+    ) -> GenerateResult {
+        precondition(wordPool.count >= targetWordCount, "wordPool must have at least \(targetWordCount) words")
+        precondition(!directions.isEmpty, "at least one direction required")
+
+        let rng = GKMersenneTwisterRandomSource(seed: seed)
+
+        var candidates = shuffled(wordPool, using: rng)
+        candidates.sort { $0.count > $1.count }
+
+        var grid: [[Character]] = Array(repeating: Array(repeating: Character(" "), count: size), count: size)
+        var placements: [WordPlacement] = []
+
+        for word in candidates {
+            if placements.count >= targetWordCount { break }
+            guard let placement = tryPlace(word: word, grid: grid, size: size, directions: directions, rng: rng, attempts: placementAttempts) else {
+                continue
+            }
+            write(word, at: placement.start, direction: placement.direction, into: &grid)
+            placements.append(placement)
+        }
+
+        precondition(placements.count == targetWordCount,
+                     "Could not place \(targetWordCount) words from pool of \(wordPool.count). Try a larger pool or smaller grid.")
+
+        fillEmptyCells(in: &grid, rng: rng)
+
+        return GenerateResult(grid: grid, placements: placements)
+    }
+
+    private static func tryPlace(
+        word: String,
+        grid: [[Character]],
+        size: Int,
+        directions: [Direction],
+        rng: GKMersenneTwisterRandomSource,
+        attempts: Int
+    ) -> WordPlacement? {
+        for _ in 0..<attempts {
+            let dir = directions[rng.nextInt(upperBound: directions.count)]
+            let row = rng.nextInt(upperBound: size)
+            let col = rng.nextInt(upperBound: size)
+            let start = GridCell(row: row, col: col)
+            if canPlace(word, at: start, direction: dir, in: grid) {
+                return WordPlacement(word: word, start: start, direction: dir)
+            }
+        }
+        return nil
+    }
+
+    private static func fillEmptyCells(in grid: inout [[Character]], rng: GKMersenneTwisterRandomSource) {
+        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        for r in 0..<grid.count {
+            for c in 0..<grid[r].count where grid[r][c] == " " {
+                grid[r][c] = letters[rng.nextInt(upperBound: letters.count)]
+            }
+        }
+    }
+
+    private static func shuffled(_ arr: [String], using rng: GKMersenneTwisterRandomSource) -> [String] {
+        var a = arr
+        for i in stride(from: a.count - 1, to: 0, by: -1) {
+            let j = rng.nextInt(upperBound: i + 1)
+            a.swapAt(i, j)
+        }
+        return a
+    }
+}
