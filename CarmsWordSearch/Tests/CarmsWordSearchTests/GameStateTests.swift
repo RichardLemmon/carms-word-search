@@ -84,4 +84,35 @@ final class GameStateTests: XCTestCase {
         state.markFound(hinted)
         XCTAssertNil(state.currentHint)
     }
+
+    func testHintAutoExpiresAfterDuration() {
+        let state = GameState(hintDuration: 0.2)
+        state.startNewPuzzle(subject: animalSubject(), directionSet: .eightWay, seed: 42)
+        state.requestHint()
+        XCTAssertNotNil(state.currentHint)
+
+        let expired = expectation(description: "hint auto-clears")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            XCTAssertNil(state.currentHint)
+            expired.fulfill()
+        }
+        wait(for: [expired], timeout: 1.5)
+    }
+
+    func testRepeatedHintRestartsTimer() {
+        let state = GameState(hintDuration: 0.3)
+        state.startNewPuzzle(subject: animalSubject(), directionSet: .eightWay, seed: 42)
+
+        state.requestHint()
+        // Wait less than hintDuration, then request again — should NOT clear yet.
+        let stillThere = expectation(description: "still showing after second request")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            state.requestHint()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            XCTAssertNotNil(state.currentHint, "second tap should have extended the timer past the first's expiry")
+            stillThere.fulfill()
+        }
+        wait(for: [stillThere], timeout: 1.5)
+    }
 }

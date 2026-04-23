@@ -17,7 +17,13 @@ final class GameState: ObservableObject {
     /// Stable color index per placement, assigned at puzzle start.
     private(set) var colorIndex: [String: Int] = [:]
 
-    init() {}
+    /// How long a hint stays on screen before auto-clearing. A hint is a nudge, not an answer.
+    let hintDuration: TimeInterval
+    private var hintExpireWorkItem: DispatchWorkItem?
+
+    init(hintDuration: TimeInterval = 5.0) {
+        self.hintDuration = hintDuration
+    }
 
     /// Generates a puzzle for `subject`. If `seed` is nil, one is chosen randomly.
     /// If generation fails for a given seed, tries up to `maxAttempts` increments.
@@ -56,19 +62,34 @@ final class GameState: ObservableObject {
     }
 
     /// User-initiated hint: pick the shortest un-found placement and publish it as
-    /// `currentHint`. Returns the placement (so callers can also react), or nil if nothing
-    /// remains.
+    /// `currentHint`. Auto-clears after `hintDuration` seconds so the hint feels like a
+    /// nudge, not the answer. Tapping again restarts the timer.
+    /// Returns the placement (so callers can also react), or nil if nothing remains.
     @discardableResult
     func requestHint() -> WordPlacement? {
         guard !isComplete else { return nil }
         let remaining = placements.filter { !foundWords.contains($0.word) }
         guard let choice = remaining.min(by: { $0.word.count < $1.word.count }) else { return nil }
         currentHint = choice
+        scheduleHintExpiry()
         return choice
     }
 
     func markFound(_ placement: WordPlacement) {
         foundWords.insert(placement.word)
-        if currentHint?.word == placement.word { currentHint = nil }
+        if currentHint?.word == placement.word {
+            currentHint = nil
+            hintExpireWorkItem?.cancel()
+        }
+    }
+
+    private func scheduleHintExpiry() {
+        hintExpireWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.currentHint = nil
+        }
+        hintExpireWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + hintDuration, execute: item)
     }
 }

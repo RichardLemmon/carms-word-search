@@ -61,12 +61,12 @@ final class LetterNode: SKSpriteNode {
         background.fillColor = Self.defaultFill
     }
 
-    /// Starts a slow breathing glow used for idle hints.
+    /// Starts a soft breathing glow used for the Hint button.
     func startGlow(tint: UIColor) {
         removeAction(forKey: "glow")
         let pulse = SKAction.customAction(withDuration: 1.2) { [weak self] _, t in
             let frac = (sin(CGFloat(t) * .pi) + 1) / 2  // 0..1..0
-            let alpha = 0.3 + frac * 0.2                // 0.3..0.5
+            let alpha = 0.12 + frac * 0.14              // 0.12..0.26 — deliberately subtle
             self?.background.fillColor = tint.withAlphaComponent(alpha)
         }
         run(SKAction.repeatForever(pulse), withKey: "glow")
