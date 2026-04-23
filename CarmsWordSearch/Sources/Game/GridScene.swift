@@ -254,4 +254,9 @@ class GridScene: SKScene {
             node.run(fade)
         }
     }
+
+    // MARK: celebration
+    func celebrate() {
+        ConfettiBurst.celebrate(on: self, duration: 5.0, bursts: 8, emitterLifetime: 3.5)
+    }
 }
