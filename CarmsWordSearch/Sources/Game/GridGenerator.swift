@@ -7,6 +7,7 @@ enum GridGenerator {
     /// where empty cells contain Character(" "). Matching letters at the same cell
     /// are allowed (crossings).
     static func canPlace(_ word: String, at start: GridCell, direction: Direction, in grid: [[Character]]) -> Bool {
+        if word.isEmpty { return false }
         let size = grid.count
         let chars = Array(word)
         let (dr, dc) = direction.offset
@@ -22,6 +23,8 @@ enum GridGenerator {
 
     /// Writes `word` into `grid` at the given placement. Caller must have verified with `canPlace`.
     static func write(_ word: String, at start: GridCell, direction: Direction, into grid: inout [[Character]]) {
+        precondition(canPlace(word, at: start, direction: direction, in: grid),
+                     "write called without canPlace — caller must verify placement first")
         let (dr, dc) = direction.offset
         for (i, ch) in Array(word).enumerated() {
             let r = start.row + dr * i

@@ -44,4 +44,24 @@ final class GridGeneratorPlacementTests: XCTestCase {
         g[0][0] = "C"
         XCTAssertFalse(GridGenerator.canPlace("AT", at: GridCell(row: 0, col: 0), direction: .right, in: g))
     }
+
+    func testEmptyWordIsRejected() {
+        let g = emptyGrid(size: 5)
+        XCTAssertFalse(GridGenerator.canPlace("", at: GridCell(row: 0, col: 0), direction: .right, in: g))
+    }
+
+    func testSingleCharWord() {
+        let g = emptyGrid(size: 5)
+        XCTAssertTrue(GridGenerator.canPlace("A", at: GridCell(row: 2, col: 2), direction: .right, in: g))
+        XCTAssertTrue(GridGenerator.canPlace("A", at: GridCell(row: 0, col: 0), direction: .upLeft, in: g))
+    }
+
+    func testWordExactlyFillsGridDimension() {
+        let g = emptyGrid(size: 5)
+        XCTAssertTrue(GridGenerator.canPlace("HELLO", at: GridCell(row: 0, col: 0), direction: .right, in: g))
+        XCTAssertTrue(GridGenerator.canPlace("HELLO", at: GridCell(row: 0, col: 0), direction: .down, in: g))
+        XCTAssertTrue(GridGenerator.canPlace("HELLO", at: GridCell(row: 0, col: 0), direction: .downRight, in: g))
+        // One cell past is a failure
+        XCTAssertFalse(GridGenerator.canPlace("HELLOS", at: GridCell(row: 0, col: 0), direction: .right, in: g))
+    }
 }
