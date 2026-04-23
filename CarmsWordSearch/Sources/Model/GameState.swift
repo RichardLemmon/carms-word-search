@@ -8,6 +8,7 @@ final class GameState: ObservableObject {
     @Published private(set) var grid: [[Character]] = []
     @Published private(set) var placements: [WordPlacement] = []
     @Published private(set) var foundWords: Set<String> = []
+    @Published private(set) var lastFound: WordPlacement?
     @Published var currentHint: WordPlacement?
 
     var isComplete: Bool {
@@ -56,6 +57,7 @@ final class GameState: ObservableObject {
         self.grid = result.grid
         self.placements = result.placements
         self.foundWords = []
+        self.lastFound = nil
         self.currentHint = nil
         var indices: [String: Int] = [:]
         for (i, p) in result.placements.enumerated() {
@@ -79,7 +81,10 @@ final class GameState: ObservableObject {
     }
 
     func markFound(_ placement: WordPlacement) {
-        foundWords.insert(placement.word)
+        let wasNew = foundWords.insert(placement.word).inserted
+        if wasNew {
+            lastFound = placement
+        }
         if currentHint?.word == placement.word {
             currentHint = nil
             hintExpireWorkItem?.cancel()

@@ -41,6 +41,11 @@ class GridScene: SKScene {
     private var cellSize: CGSize = .zero
     private var gridOriginInScene: CGPoint = .zero
 
+    /// Separate z-layer for the rounded-pill highlights. Lives BELOW letter nodes so the
+    /// letters read on top of the color.
+    private let pillsLayer = SKNode()
+    private var pillsByWord: [String: SKShapeNode] = [:]
+
     // MARK: selection state
     private var startCell: GridCell?
     private var liveEnd: GridCell?
@@ -70,8 +75,14 @@ class GridScene: SKScene {
     func rebuild() {
         removeAllChildren()
         letterNodes = []
+        pillsByWord.removeAll()
+        pillsLayer.removeAllChildren()
         let n = grid.count
         guard n > 0 else { return }
+
+        // Pills layer goes beneath letters.
+        pillsLayer.zPosition = -1
+        addChild(pillsLayer)
 
         let padding: CGFloat = 12
         let available = CGSize(width: size.width - 2*padding, height: size.height - 2*padding)
@@ -90,6 +101,7 @@ class GridScene: SKScene {
                 let ch = grid[r][c]
                 let node = LetterNode(cell: GridCell(row: r, col: c), character: ch, size: cellSize)
                 node.position = center(for: GridCell(row: r, col: c))
+                node.zPosition = 1
                 addChild(node)
                 row.append(node)
             }
@@ -120,12 +132,41 @@ class GridScene: SKScene {
 
     // MARK: external API
 
+    /// Draw a continuous rounded-pill highlight spanning the placement's cells, tinted
+    /// with the placement's per-word color. Orientation follows the word's direction, so
+    /// diagonals appear as a 45°-rotated capsule.
     func applyLock(for placement: WordPlacement, colorIndex: Int) {
-        guard !letterNodes.isEmpty else { return }
-        let color = WordPalette.color(forIndex: colorIndex)
-        for c in placement.cells() {
-            letterNodes[c.row][c.col].lock(to: color)
+        guard !letterNodes.isEmpty, cellSize.width > 0 else { return }
+        // Remove any prior pill for this word (e.g., after rotation rebuild).
+        if let old = pillsByWord[placement.word] {
+            old.removeFromParent()
         }
+        let color = WordPalette.color(forIndex: colorIndex)
+        let pill = makePill(for: placement, fill: color)
+        pillsLayer.addChild(pill)
+        pillsByWord[placement.word] = pill
+    }
+
+    private func makePill(for placement: WordPlacement, fill: UIColor) -> SKShapeNode {
+        let startC = center(for: placement.start)
+        let endC = center(for: placement.cells().last ?? placement.start)
+        let dx = endC.x - startC.x
+        let dy = endC.y - startC.y
+        let spanLength = hypot(dx, dy)
+        // Extend past both endpoints by ~40% of a cell so the capsule's rounded ends
+        // sit cleanly around the first and last letters.
+        let length = spanLength + cellSize.width * 0.85
+        let thickness = cellSize.height * 0.82
+        let rect = CGRect(x: -length / 2, y: -thickness / 2, width: length, height: thickness)
+        let pill = SKShapeNode(rect: rect, cornerRadius: thickness / 2)
+        pill.fillColor = fill.withAlphaComponent(0.55)
+        pill.strokeColor = .clear
+        pill.lineWidth = 0
+        pill.position = CGPoint(x: (startC.x + endC.x) / 2, y: (startC.y + endC.y) / 2)
+        if spanLength > 0 {
+            pill.zRotation = atan2(dy, dx)
+        }
+        return pill
     }
 
     /// Glows only the first letter of the placement (true start). The word's direction and

@@ -24,7 +24,14 @@ struct GameScreen: View {
     @State private var showSettings = false
     @State private var showCompletion = false
     @State private var showGreeting = true
+    @State private var banner: ActiveBanner?
     @StateObject private var holder = GridSceneHostHolder()
+
+    private struct ActiveBanner: Equatable, Identifiable {
+        let id = UUID()
+        let text: String
+        let colorIndex: Int
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -43,6 +50,20 @@ struct GameScreen: View {
                         Spacer()
                         gearButton.padding(24)
                     }
+                }
+                // Encouraging banner overlay — centered, above everything else.
+                if let banner = banner {
+                    VStack {
+                        Spacer().frame(height: 120)
+                        BannerView(text: banner.text, colorIndex: banner.colorIndex)
+                            .transition(.asymmetric(
+                                insertion: .scale(scale: 0.7).combined(with: .opacity),
+                                removal: .opacity
+                            ))
+                        Spacer()
+                    }
+                    .allowsHitTesting(false)
+                    .id(banner.id)
                 }
             }
         }
@@ -76,6 +97,29 @@ struct GameScreen: View {
                 Feedback.shared.celebrate()
                 holder.host?.celebrate()
                 showCompletion = true
+                withAnimation(.easeOut(duration: 0.2)) { banner = nil }
+            }
+        }
+        .onChange(of: state.lastFound) { _, placement in
+            guard let placement, !state.isComplete else { return }
+            showBanner(for: placement)
+        }
+    }
+
+    private func showBanner(for placement: WordPlacement) {
+        let colorIndex = state.colorIndex[placement.word] ?? 0
+        let new = ActiveBanner(text: BannerMessages.random(), colorIndex: colorIndex)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+            banner = new
+        }
+        let currentID = new.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            // Only clear if this same banner is still showing — avoids racing
+            // a newer banner from a quick second find.
+            if banner?.id == currentID {
+                withAnimation(.easeOut(duration: 0.5)) {
+                    banner = nil
+                }
             }
         }
     }

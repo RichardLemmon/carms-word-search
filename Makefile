@@ -21,12 +21,11 @@ PROJECT       := CarmsWordSearch.xcodeproj
 SCHEME        := CarmsWordSearch
 INFO_PLIST    := CarmsWordSearch/Resources/Info.plist
 BUNDLE_ID     := com.rlemmon.CarmsWordSearch
-IPAD_SIM      := iPad Pro 11-inch (M5)
+# iPad Pro 13-inch (M5) on Rich's machine. Switch to another iPad sim via
+# `xcrun simctl list devices | grep -i ipad`.
 DEVICE_ID     := D3A4A5BE-92F9-47EA-BFE9-8430AEEA7A58
 
-DEST := platform=iOS Simulator,name=$(IPAD_SIM)
-
-.PHONY: help gen build test run icons clean release-ios tag
+.PHONY: help gen build test run icons clean release-ios tag boot
 
 ## Show this help message
 help:
@@ -47,8 +46,13 @@ test: gen
 		-destination 'id=$(DEVICE_ID)' test 2>&1 \
 		| grep -E "(Executed|SUCCEEDED|FAILED|error:)" | tail -10
 
+## Boot the target iPad simulator (no-op if already booted)
+boot:
+	xcrun simctl boot $(DEVICE_ID) 2>/dev/null || true
+	open -a Simulator
+
 ## Build, install, and launch on the booted iPad simulator
-run: build
+run: boot build
 	APP=$$(xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 		-destination 'id=$(DEVICE_ID)' -configuration Debug \
 		-showBuildSettings build 2>/dev/null \
