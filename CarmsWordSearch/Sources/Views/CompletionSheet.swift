@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CompletionSheet: View {
     let momsName: String
+    let wordCount: Int
     let onNewPuzzleSameSubject: () -> Void
     let onChangeSubject: () -> Void
 
@@ -10,7 +11,7 @@ struct CompletionSheet: View {
             Text("🎉 Great job, \(displayName) 🎉")
                 .font(.largeTitle.weight(.bold))
                 .multilineTextAlignment(.center)
-            Text("You found all 12 words!")
+            Text("You found all \(wordCount) words!")
                 .font(.title2)
                 .foregroundStyle(.secondary)
 

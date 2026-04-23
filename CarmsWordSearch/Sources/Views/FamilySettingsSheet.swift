@@ -42,6 +42,21 @@ struct FamilySettingsSheet: View {
                     .labelsHidden()
                 }
 
+                Section("Grid Size") {
+                    Picker("Grid size", selection: Binding(
+                        get: { settings.gridSize },
+                        set: { settings.gridSize = $0 }
+                    )) {
+                        ForEach(GridSize.allCases) { s in
+                            Text(s.label).tag(s)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    Text("Takes effect on the next puzzle.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+
                 Section("Custom Subjects") {
                     ForEach(customSubjects) { subject in
                         Button {

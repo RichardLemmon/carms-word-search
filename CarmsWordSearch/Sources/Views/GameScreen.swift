@@ -46,7 +46,7 @@ struct GameScreen: View {
                 }
             }
         }
-        .sheet(isPresented: $showSettings, onDismiss: { state.resumeIdleTimer() }) {
+        .sheet(isPresented: $showSettings) {
             FamilySettingsSheet(settings: settings, customSubjects: $customSubjects) {
                 showSettings = false
             }
@@ -54,13 +54,13 @@ struct GameScreen: View {
         .sheet(isPresented: $showCompletion) {
             CompletionSheet(
                 momsName: settings.momsName,
+                wordCount: state.placements.count,
                 onNewPuzzleSameSubject: {
                     if let s = state.subject {
-                        state.startNewPuzzle(subject: s, directionSet: settings.directionSet)
+                        state.startNewPuzzle(subject: s, directionSet: settings.directionSet, gridSize: settings.gridSize)
                         refreshScene()
                     }
                     showCompletion = false
-                    state.resumeIdleTimer()
                 },
                 onChangeSubject: {
                     showCompletion = false
@@ -69,30 +69,34 @@ struct GameScreen: View {
             )
         }
         .onAppear {
-            state.resumeIdleTimer()
             scheduleGreetingFade()
-        }
-        .onDisappear {
-            state.pauseIdleTimer()
         }
         .onChange(of: state.isComplete) { _, complete in
             if complete {
                 Feedback.shared.celebrate()
                 holder.host?.celebrate()
                 showCompletion = true
-                state.pauseIdleTimer()
             }
         }
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 12) {
             if showGreeting {
                 Text(Greeting.forDate(Date(), name: settings.momsName))
                     .font(.title.weight(.semibold))
                     .transition(.opacity)
             }
             Spacer()
+            Button {
+                state.requestHint()
+            } label: {
+                Label("Hint", systemImage: "lightbulb.fill")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .disabled(state.isComplete)
+
             Button("Change Subject", action: onChangeSubject)
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -110,7 +114,6 @@ struct GameScreen: View {
             .contentShape(Circle())
             .onLongPressGesture(minimumDuration: 1.5) {
                 showSettings = true
-                state.pauseIdleTimer()
             }
     }
 
@@ -188,9 +191,5 @@ final class GridSceneHost: GridScene, GridSceneDelegate {
         applyLock(for: placement, colorIndex: idx)
         state.markFound(placement)
         Feedback.shared.foundWord()
-    }
-
-    func gridSceneUserInteracted(_ scene: GridScene) {
-        gameState?.noteUserInteraction()
     }
 }

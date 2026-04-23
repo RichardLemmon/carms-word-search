@@ -14,28 +14,17 @@ final class GameState: ObservableObject {
         !placements.isEmpty && foundWords.count == placements.count
     }
 
-    /// Stable 0..<12 color index per placement, assigned at puzzle start.
+    /// Stable color index per placement, assigned at puzzle start.
     private(set) var colorIndex: [String: Int] = [:]
 
-    // MARK: Idle hint hook
-    /// Called on the main queue when the idle timer fires with a chosen placement to hint.
-    var onIdleHint: (() -> Void)?
-
-    // MARK: Config
-    private let idleInterval: TimeInterval
-    private var idleTimer: DispatchSourceTimer?
-    private let timerQueue = DispatchQueue(label: "carms-word-search.idle")
-    private var isTimerPaused = true
-
-    init(idleInterval: TimeInterval = 10.0) {
-        self.idleInterval = idleInterval
-    }
+    init() {}
 
     /// Generates a puzzle for `subject`. If `seed` is nil, one is chosen randomly.
     /// If generation fails for a given seed, tries up to `maxAttempts` increments.
     func startNewPuzzle(
         subject: Subject,
         directionSet: DirectionSet,
+        gridSize: GridSize = .full,
         seed: UInt64? = nil,
         maxAttempts: Int = 10
     ) {
@@ -44,14 +33,15 @@ final class GameState: ObservableObject {
         for attempt in 0..<UInt64(maxAttempts) {
             result = GridGenerator.generate(
                 wordPool: subject.words,
-                size: 16,
+                size: gridSize.cellsPerSide,
                 directions: directionSet.allowed,
-                seed: baseSeed &+ attempt
+                seed: baseSeed &+ attempt,
+                targetWordCount: gridSize.targetWordCount
             )
             if result != nil { break }
         }
         guard let result else {
-            preconditionFailure("Could not generate puzzle for subject \(subject.id) after \(maxAttempts) seed attempts")
+            preconditionFailure("Could not generate puzzle for subject \(subject.id) at gridSize \(gridSize) after \(maxAttempts) seed attempts")
         }
         self.subject = subject
         self.grid = result.grid
@@ -65,46 +55,20 @@ final class GameState: ObservableObject {
         self.colorIndex = indices
     }
 
+    /// User-initiated hint: pick the shortest un-found placement and publish it as
+    /// `currentHint`. Returns the placement (so callers can also react), or nil if nothing
+    /// remains.
+    @discardableResult
+    func requestHint() -> WordPlacement? {
+        guard !isComplete else { return nil }
+        let remaining = placements.filter { !foundWords.contains($0.word) }
+        guard let choice = remaining.min(by: { $0.word.count < $1.word.count }) else { return nil }
+        currentHint = choice
+        return choice
+    }
+
     func markFound(_ placement: WordPlacement) {
         foundWords.insert(placement.word)
         if currentHint?.word == placement.word { currentHint = nil }
-        noteUserInteraction()
-    }
-
-    // MARK: Idle timer
-    func resumeIdleTimer() {
-        isTimerPaused = false
-        restartIdleTimer()
-    }
-
-    func pauseIdleTimer() {
-        isTimerPaused = true
-        idleTimer?.cancel()
-        idleTimer = nil
-    }
-
-    func noteUserInteraction() {
-        guard !isTimerPaused else { return }
-        restartIdleTimer()
-        if currentHint != nil { currentHint = nil }
-    }
-
-    private func restartIdleTimer() {
-        idleTimer?.cancel()
-        let t = DispatchSource.makeTimerSource(queue: timerQueue)
-        t.schedule(deadline: .now() + idleInterval)
-        t.setEventHandler { [weak self] in
-            DispatchQueue.main.async { self?.fireIdleHint() }
-        }
-        t.resume()
-        idleTimer = t
-    }
-
-    private func fireIdleHint() {
-        guard !isComplete else { return }
-        let remaining = placements.filter { !foundWords.contains($0.word) }
-        guard let choice = remaining.min(by: { $0.word.count < $1.word.count }) else { return }
-        currentHint = choice
-        onIdleHint?()
     }
 }

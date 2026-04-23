@@ -67,7 +67,7 @@ struct ContentView: View {
 
     private func start(with subject: Subject) {
         settings.lastSubjectID = subject.id
-        state.startNewPuzzle(subject: subject, directionSet: settings.directionSet)
+        state.startNewPuzzle(subject: subject, directionSet: settings.directionSet, gridSize: settings.gridSize)
         mode = .game
     }
 }

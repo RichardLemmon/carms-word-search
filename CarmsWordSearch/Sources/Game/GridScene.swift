@@ -25,7 +25,6 @@ enum WordPalette {
 
 protocol GridSceneDelegate: AnyObject {
     func gridScene(_ scene: GridScene, didFind placement: WordPlacement)
-    func gridSceneUserInteracted(_ scene: GridScene)
 }
 
 class GridScene: SKScene {
@@ -155,7 +154,6 @@ class GridScene: SKScene {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let t = touches.first else { return }
         guard let cell = cell(atScenePoint: t.location(in: self)) else { return }
-        delegateGrid?.gridSceneUserInteracted(self)
 
         switch inputMode {
         case .tapTap:
