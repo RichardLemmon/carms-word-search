@@ -4,12 +4,12 @@ A gentle, forgiving iPad word-search game. Sibling to [Carms Cards](../carms-car
 
 ## How It Plays
 
-- Pick a subject on the start screen (Animals, Birds, States, Recipes, …).
-- Find the 12 words hidden in the 16×16 grid.
+- Pick a subject on the start screen — family-added subjects appear first (marked ❤), then bundled topics (Animals, Birds, States, Recipes, …).
+- Find the words hidden in the grid. Grid size is configurable: Small (8×8, 6 words), Medium (12×12, 9 words), or Full (16×16, 12 words).
 - **Drag** a finger across letters, *or* **tap** the first letter then **tap** the last letter. Both work.
 - Found words lock into a soft color in the grid and check off at the top.
-- If you're stuck for 10 seconds, the shortest un-found word will pulse in the list and its cells will softly glow.
-- Find all 12 to trigger the confetti celebration.
+- Stuck? Tap the **Hint** button in the header — the first letter of the shortest unfound word will softly glow for five seconds.
+- Find every word to trigger the confetti celebration.
 
 ## Orientation
 
@@ -20,9 +20,10 @@ Both portrait and landscape are supported. Portrait is primary (how Mom usually 
 Long-press (1.5s) the gear in the bottom-right to open Family Settings:
 
 - **Mom's name** — sets the greeting ("Good morning, Carm").
-- **Input mode** — Drag / Tap-tap / Both (default).
-- **Difficulty** — Easy (4 directions), Medium (6), Classic (8, incl. backwards).
-- **Custom subjects** — add your own word lists (e.g., "Grandkids", "Vacations"). Requires at least 30 words, 2–10 letters each.
+- **Input** — Drag only / Tap-tap only / Both (default).
+- **Difficulty** — Easy (forward only), Moderate (forward + diagonals), Difficult (includes backwards).
+- **Grid Size** — Small / Medium / Full. If the chosen custom subject has fewer words than the grid wants, the app automatically downgrades to the largest size that fits.
+- **Custom subjects** — tap **Create Game Subject**, name it, type one word per line. Accents, apostrophes, and spaces are stripped so "José", "O'Brien", and "Mary Ann" map to JOSE, OBRIEN, and MARYANN. Minimum 6 words (enough for Small); add more for larger grids. Swipe left on a row to delete.
 
 ## Development
 

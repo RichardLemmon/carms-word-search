@@ -73,12 +73,21 @@ struct FamilySettingsSheet: View {
                             }
                         }
                     }
+                    .onDelete { indexSet in
+                        customSubjects.remove(atOffsets: indexSet)
+                    }
                     Button {
                         // Create a blank draft — NOT yet appended to customSubjects.
                         // onSave will append it if the caregiver commits.
                         editingSubject = Subject(id: UUID().uuidString, name: "", words: [], isCustom: true)
                     } label: {
                         Label("Create Game Subject", systemImage: "plus.circle.fill")
+                    }
+
+                    if customSubjects.isEmpty {
+                        Text("No custom subjects yet. Tap “Create Game Subject” to add one — names of family, pets, places, favorite foods, anything meaningful.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }

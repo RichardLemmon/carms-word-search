@@ -46,8 +46,11 @@ struct ContentView: View {
         }
     }
 
+    /// Custom subjects come FIRST — they're the most meaningful ones (Grandkids,
+    /// Vacations, etc.), so they earn the top of the start screen. Bundled subjects
+    /// follow in their stored order.
     private var allSubjects: [Subject] {
-        bundledSubjects + customSubjects
+        customSubjects + bundledSubjects
     }
 
     private func bootstrap() {
