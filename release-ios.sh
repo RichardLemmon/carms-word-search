@@ -5,11 +5,10 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_ROOT"
 
-CONFIG="$SCRIPT_DIR/.testflight-config.sh"
+CONFIG="tools/.testflight-config.sh"
 if [[ ! -f "$CONFIG" ]]; then
   echo "Missing $CONFIG — set ASC_KEY_ID and ASC_ISSUER_ID there." >&2
   exit 1
