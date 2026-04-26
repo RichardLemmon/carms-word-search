@@ -50,8 +50,8 @@ struct GridCanvasView: View {
                     drawCells(in: context, layout: layout)
                     drawLockPills(in: context, layout: layout)
                     drawTransientHighlights(in: context, layout: layout)
-                    drawLetters(in: context, layout: layout)
                     drawHintGlow(in: context, layout: layout, time: t)
+                    drawLetters(in: context, layout: layout)
                 }
             }
             .background(Color(red: 0.95, green: 0.93, blue: 0.88))
