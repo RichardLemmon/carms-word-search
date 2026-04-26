@@ -57,8 +57,8 @@ enum GridSize: String, CaseIterable, Codable, Identifiable {
 final class AppSettings: ObservableObject {
     @AppStorage("momsName") var momsName: String = ""
     @AppStorage("inputModeRaw") var inputModeRaw: String = InputMode.both.rawValue
-    @AppStorage("directionSetRaw") var directionSetRaw: String = DirectionSet.eightWay.rawValue
-    @AppStorage("gridSizeRaw") var gridSizeRaw: String = GridSize.full.rawValue
+    @AppStorage("directionSetRaw") var directionSetRaw: String = DirectionSet.sixWay.rawValue
+    @AppStorage("gridSizeRaw") var gridSizeRaw: String = GridSize.medium.rawValue
     @AppStorage("lastSubjectID") var lastSubjectID: String = ""
 
     var inputMode: InputMode {
@@ -67,12 +67,12 @@ final class AppSettings: ObservableObject {
     }
 
     var directionSet: DirectionSet {
-        get { DirectionSet(rawValue: directionSetRaw) ?? .eightWay }
+        get { DirectionSet(rawValue: directionSetRaw) ?? .sixWay }
         set { directionSetRaw = newValue.rawValue }
     }
 
     var gridSize: GridSize {
-        get { GridSize(rawValue: gridSizeRaw) ?? .full }
+        get { GridSize(rawValue: gridSizeRaw) ?? .medium }
         set { gridSizeRaw = newValue.rawValue }
     }
 }

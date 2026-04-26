@@ -1,19 +1,5 @@
+// CarmsWordSearch/Sources/Views/GameScreen.swift
 import SwiftUI
-import SpriteKit
-import Combine
-
-/// Lazy holder so the `GridSceneHost` is created once per `GameScreen` instance and
-/// survives SwiftUI body re-evaluations without being reset.
-final class GridSceneHostHolder: ObservableObject {
-    var host: GridSceneHost?
-
-    func build(state: GameState, settings: AppSettings) -> GridSceneHost {
-        if let existing = host { return existing }
-        let made = GridSceneHost(state: state, settings: settings)
-        host = made
-        return made
-    }
-}
 
 struct GameScreen: View {
     @ObservedObject var settings: AppSettings
@@ -25,7 +11,6 @@ struct GameScreen: View {
     @State private var showCompletion = false
     @State private var showGreeting = true
     @State private var banner: ActiveBanner?
-    @StateObject private var holder = GridSceneHostHolder()
 
     private struct ActiveBanner: Equatable, Identifiable {
         let id = UUID()
@@ -51,7 +36,6 @@ struct GameScreen: View {
                         gearButton.padding(24)
                     }
                 }
-                // Encouraging banner overlay — centered, above everything else.
                 if let banner = banner {
                     VStack {
                         Spacer().frame(height: 120)
@@ -79,7 +63,6 @@ struct GameScreen: View {
                 onNewPuzzleSameSubject: {
                     if let s = state.subject {
                         state.startNewPuzzle(subject: s, directionSet: settings.directionSet, gridSize: settings.gridSize)
-                        refreshScene()
                     }
                     showCompletion = false
                 },
@@ -95,7 +78,6 @@ struct GameScreen: View {
         .onChange(of: state.isComplete) { _, complete in
             if complete {
                 Feedback.shared.celebrate()
-                holder.host?.celebrate()
                 showCompletion = true
                 withAnimation(.easeOut(duration: 0.2)) { banner = nil }
             }
@@ -114,8 +96,6 @@ struct GameScreen: View {
         }
         let currentID = new.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            // Only clear if this same banner is still showing — avoids racing
-            // a newer banner from a quick second find.
             if banner?.id == currentID {
                 withAnimation(.easeOut(duration: 0.5)) {
                     banner = nil
@@ -162,16 +142,33 @@ struct GameScreen: View {
     }
 
     private var gridView: some View {
-        SpriteView(scene: holder.build(state: state, settings: settings), options: [.ignoresSiblingOrder])
-            .ignoresSafeArea(.keyboard)
-    }
-
-    private func refreshScene() {
-        guard let host = holder.host else { return }
-        host.grid = state.grid
-        host.placements = state.placements
-        host.rebuild()
-        host.reapplyDisplayState()
+        let foundPlacements: [PlacementMark] = state.placements
+            .filter { state.foundWords.contains($0.word) }
+            .map { PlacementMark(placement: $0, colorIndex: state.colorIndex[$0.word] ?? 0) }
+        let hint: PlacementMark? = state.currentHint.map {
+            PlacementMark(placement: $0, colorIndex: state.colorIndex[$0.word] ?? 0)
+        }
+        return GridCanvasView(
+            grid: state.grid,
+            foundPlacements: foundPlacements,
+            hint: hint,
+            lastFound: state.lastFound,
+            inputMode: settings.inputMode,
+            allowedDirections: settings.directionSet.allowed,
+            onFinalize: { from, to in
+                guard let hit = SelectionValidator.match(
+                    from: from, to: to,
+                    grid: state.grid,
+                    placements: state.placements,
+                    allowBackwards: settings.directionSet == .eightWay
+                ) else { return }
+                state.markFound(hit)
+                Feedback.shared.foundWord()
+            }
+        )
+        // Force view (and its @StateObject controller) recreation when inputMode or
+        // directionSet changes — otherwise the controller is cached with stale settings.
+        .id("\(ObjectIdentifier(state))-\(settings.inputMode.rawValue)-\(settings.directionSet.rawValue)-\(settings.gridSizeRaw)")
     }
 
     private func scheduleGreetingFade() {
@@ -179,61 +176,5 @@ struct GameScreen: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
             withAnimation(.easeOut(duration: 1.0)) { showGreeting = false }
         }
-    }
-}
-
-/// Hosts a single GridScene and keeps it wired to GameState + AppSettings.
-final class GridSceneHost: GridScene, GridSceneDelegate {
-    weak var gameState: GameState?
-    weak var appSettings: AppSettings?
-
-    private var cancellables: Set<AnyCancellable> = []
-
-    init(state: GameState, settings: AppSettings) {
-        super.init(size: CGSize(width: 1024, height: 1024))
-        self.gameState = state
-        self.appSettings = settings
-        self.scaleMode = .resizeFill
-        self.delegateGrid = self
-        self.grid = state.grid
-        self.placements = state.placements
-        self.inputMode = settings.inputMode
-        self.allowBackwards = settings.directionSet == .eightWay
-        self.allowedDirections = settings.directionSet.allowed
-
-        for p in state.placements where state.foundWords.contains(p.word) {
-            applyLock(for: p, colorIndex: state.colorIndex[p.word] ?? 0)
-        }
-
-        state.$currentHint
-            .sink { [weak self] hint in
-                guard let self else { return }
-                self.stopHint()
-                if let hint = hint {
-                    self.showHint(for: hint, colorIndex: state.colorIndex[hint.word] ?? 0)
-                }
-            }
-            .store(in: &cancellables)
-    }
-
-    required init?(coder aDecoder: NSCoder) { fatalError() }
-
-    override func reapplyDisplayState() {
-        guard let state = gameState else { return }
-        for p in state.placements where state.foundWords.contains(p.word) {
-            applyLock(for: p, colorIndex: state.colorIndex[p.word] ?? 0)
-        }
-        if let hint = state.currentHint {
-            showHint(for: hint, colorIndex: state.colorIndex[hint.word] ?? 0)
-        }
-    }
-
-    // MARK: GridSceneDelegate
-    func gridScene(_ scene: GridScene, didFind placement: WordPlacement) {
-        guard let state = gameState else { return }
-        let idx = state.colorIndex[placement.word] ?? 0
-        applyLock(for: placement, colorIndex: idx)
-        state.markFound(placement)
-        Feedback.shared.foundWord()
     }
 }
