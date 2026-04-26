@@ -1,14 +1,15 @@
 // CarmsWordSearch/Sources/Game/GridCanvasView.swift
 import SwiftUI
 
-/// SwiftUI replacement for the SpriteKit `GridScene` + `LetterNode` pair.
-/// Phase 1 of the canvas-rewrite: functional parity, no Metal shaders yet.
 struct GridCanvasView: View {
 
     let grid: [[Character]]
     let placements: [WordPlacement]
+    /// (placement, colorIndex) for every found word.
+    let foundPlacements: [(WordPlacement, Int)]
+    /// (placement, colorIndex) for the currently-hinted word, if any.
+    let hint: (WordPlacement, Int)?
 
-    /// Per-cell padding inside the view bounds.
     private let padding: CGFloat = 12
 
     var body: some View {
@@ -18,15 +19,20 @@ struct GridCanvasView: View {
                 viewSize: geo.size,
                 padding: padding
             )
-            Canvas { context, _ in
-                drawCells(in: context, layout: layout)
-                drawLetters(in: context, layout: layout)
+            TimelineView(.animation) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                Canvas { context, _ in
+                    drawCells(in: context, layout: layout)
+                    drawLockPills(in: context, layout: layout)
+                    drawLetters(in: context, layout: layout)
+                    drawHintGlow(in: context, layout: layout, time: t)
+                }
             }
-            .background(Color(red: 0.95, green: 0.93, blue: 0.88))  // soft felt
+            .background(Color(red: 0.95, green: 0.93, blue: 0.88))
         }
     }
 
-    // MARK: drawing
+    // MARK: drawing — cells & letters (unchanged from Task 4 except letters call)
 
     private func drawCells(in context: GraphicsContext, layout: GridGeometry.Layout) {
         let n = grid.count
@@ -60,6 +66,47 @@ struct GridCanvasView: View {
         }
     }
 
+    // MARK: drawing — lock pills
+
+    private func drawLockPills(in context: GraphicsContext, layout: GridGeometry.Layout) {
+        for (placement, colorIndex) in foundPlacements {
+            let uiColor = WordPalette.color(forIndex: colorIndex)
+            let color = Color(uiColor: uiColor.withAlphaComponent(0.55))
+            let cells = placement.cells()
+            guard let first = cells.first, let last = cells.last else { continue }
+            let startC = GridGeometry.center(of: first, layout: layout)
+            let endC = GridGeometry.center(of: last, layout: layout)
+            let dx = endC.x - startC.x
+            let dy = endC.y - startC.y
+            let span = hypot(dx, dy)
+            let length = span + layout.cellSide * 0.85
+            let thickness = layout.cellSide * 0.82
+            let mid = CGPoint(x: (startC.x + endC.x) / 2, y: (startC.y + endC.y) / 2)
+            let angle = span > 0 ? Angle(radians: atan2(dy, dx)) : .zero
+
+            var ctx = context
+            ctx.translateBy(x: mid.x, y: mid.y)
+            ctx.rotate(by: angle)
+            let rect = CGRect(x: -length / 2, y: -thickness / 2, width: length, height: thickness)
+            let path = Path(roundedRect: rect, cornerRadius: thickness / 2)
+            ctx.fill(path, with: .color(color))
+        }
+    }
+
+    // MARK: drawing — hint glow
+
+    private func drawHintGlow(in context: GraphicsContext, layout: GridGeometry.Layout, time: TimeInterval) {
+        guard let (placement, colorIndex) = hint else { return }
+        let uiColor = WordPalette.color(forIndex: colorIndex)
+        // Soft pulse: 0.12 → 0.26 → 0.12 over 1.2s, matches LetterNode.swift glow.
+        let phase = (sin(time * 2 * .pi / 1.2) + 1) / 2  // 0..1
+        let alpha = 0.12 + phase * 0.14
+        let color = Color(uiColor: uiColor.withAlphaComponent(alpha))
+        let rect = cellRect(placement.start, layout: layout)
+        let path = Path(roundedRect: rect, cornerRadius: 6)
+        context.fill(path, with: .color(color))
+    }
+
     private func cellRect(_ cell: GridCell, layout: GridGeometry.Layout) -> CGRect {
         CGRect(
             x: layout.origin.x + CGFloat(cell.col) * layout.cellSide,
@@ -70,13 +117,23 @@ struct GridCanvasView: View {
     }
 }
 
-#Preview {
+#Preview("With lock + hint") {
     let grid: [[Character]] = [
         ["C", "A", "T", "S"],
         ["O", "R", "E", "M"],
         ["W", "B", "I", "P"],
         ["Z", "E", "R", "O"],
     ]
-    return GridCanvasView(grid: grid, placements: [])
-        .frame(width: 400, height: 400)
+    let placement = WordPlacement(
+        word: "CATS",
+        start: GridCell(row: 0, col: 0),
+        direction: .right
+    )
+    return GridCanvasView(
+        grid: grid,
+        placements: [placement],
+        foundPlacements: [(placement, 1)],
+        hint: (placement, 3)
+    )
+    .frame(width: 400, height: 400)
 }
