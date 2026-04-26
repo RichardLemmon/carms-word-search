@@ -36,7 +36,7 @@ struct ContentView: View {
                         customSubjects: $customSubjects,
                         onChangeSubject: { mode = .start }
                     )
-                    .id(state.subject?.id ?? "")  // force fresh GridSceneHost on subject change
+                    .id(state.subject?.id ?? "")  // force GridCanvasView recreation on subject change
                 }
             }
         }
