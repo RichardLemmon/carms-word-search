@@ -29,6 +29,9 @@ struct GridCanvasView: View {
     /// Append-only queue of (placement, foundAt) entries. Older entries are pruned on each
     /// new find. Each entry drives a per-letter scale bounce in `drawLetters`.
     @State private var animatingWords: [(WordPlacement, Date)] = []
+    /// Set when a new hint becomes active. Drives a brief side-to-side shake on the hint
+    /// cell's letter as an attention burst. Nil between shakes (or after the shake settles).
+    @State private var hintShakeStart: Date?
 
     private let padding: CGFloat = 12
 
@@ -36,6 +39,11 @@ struct GridCanvasView: View {
     private let waveStagger: TimeInterval = 0.08   // delay between each letter's onset
     private let waveDuration: TimeInterval = 0.32  // duration of each letter's individual bounce
     private let wavePeakScale: CGFloat = 1.18      // peak scale at the middle of the bounce
+
+    // Hint-shake timing/shape constants. ~3 oscillations over 0.5s, amplitude decays linearly.
+    private let shakeDuration: TimeInterval = 0.5
+    private let shakeFrequency: Double = 6.0       // Hz — 3 full oscillations in 0.5s
+    private let shakeAmplitudeFraction: CGFloat = 0.15  // peak displacement as a fraction of cellSide
 
     init(grid: [[Character]],
          foundPlacements: [PlacementMark],
@@ -86,6 +94,14 @@ struct GridCanvasView: View {
             // Prune entries that are well past their animation window.
             let cutoff = Date().addingTimeInterval(-2.0)
             animatingWords.removeAll { $0.1 < cutoff }
+        }
+        .onChange(of: hint?.placement) { _, newValue in
+            // Trigger a shake whenever the hint transitions to a new placement (including
+            // nil → some, and word A → word B). If the user re-taps Hint while the same
+            // shortest word is still the answer, .onChange does NOT fire (value unchanged) —
+            // the existing pulsing border continues, but no new shake. Acceptable trade-off.
+            guard newValue != nil else { hintShakeStart = nil; return }
+            hintShakeStart = Date()
         }
     }
 
@@ -141,11 +157,13 @@ struct GridCanvasView: View {
                                      y: center.y - measured.height / 2)
 
                 let scale = letterScale(for: cell, at: now)
-                if scale == 1.0 {
+                let shakeDX = letterShakeOffset(for: cell, at: now, cellSide: layout.cellSide)
+                if scale == 1.0, shakeDX == 0 {
                     context.draw(resolved, at: drawAt, anchor: .topLeading)
                 } else {
                     var ctx = context
-                    ctx.translateBy(x: center.x, y: center.y)
+                    // Translate origin to cell center, apply shake + scale, translate back.
+                    ctx.translateBy(x: center.x + shakeDX, y: center.y)
                     ctx.scaleBy(x: scale, y: scale)
                     ctx.translateBy(x: -center.x, y: -center.y)
                     ctx.draw(resolved, at: drawAt, anchor: .topLeading)
@@ -167,6 +185,22 @@ struct GridCanvasView: View {
             return 1.0 + (wavePeakScale - 1.0) * CGFloat(bell)
         }
         return 1.0
+    }
+
+    /// Returns the horizontal pixel offset for this cell's letter due to the hint-shake
+    /// burst. Returns 0 unless this is the hint cell AND a shake is currently in flight.
+    /// Amplitude decays linearly across the shake window so it settles cleanly.
+    private func letterShakeOffset(for cell: GridCell, at now: Date, cellSide: CGFloat) -> CGFloat {
+        guard let start = hintShakeStart,
+              let mark = hint,
+              cell == mark.placement.start else { return 0 }
+        let elapsed = now.timeIntervalSince(start)
+        guard elapsed >= 0, elapsed < shakeDuration else { return 0 }
+        let normalizedT = elapsed / shakeDuration         // 0..1
+        let decay = CGFloat(1.0 - normalizedT)            // 1..0 linear
+        let amplitude = cellSide * shakeAmplitudeFraction * decay
+        let phase = elapsed * 2 * .pi * shakeFrequency
+        return amplitude * CGFloat(sin(phase))
     }
 
     private func drawLockPills(in context: GraphicsContext, layout: GridGeometry.Layout) {
