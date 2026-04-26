@@ -150,7 +150,6 @@ struct GameScreen: View {
         }
         return GridCanvasView(
             grid: state.grid,
-            placements: state.placements,
             foundPlacements: foundPlacements,
             hint: hint,
             inputMode: settings.inputMode,
@@ -168,7 +167,7 @@ struct GameScreen: View {
         )
         // Force view (and its @StateObject controller) recreation when inputMode or
         // directionSet changes — otherwise the controller is cached with stale settings.
-        .id("\(ObjectIdentifier(state))-\(settings.inputMode.rawValue)-\(settings.directionSet.rawValue)")
+        .id("\(ObjectIdentifier(state))-\(settings.inputMode.rawValue)-\(settings.directionSet.rawValue)-\(settings.gridSizeRaw)")
     }
 
     private func scheduleGreetingFade() {

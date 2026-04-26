@@ -4,7 +4,6 @@ import SwiftUI
 struct GridCanvasView: View {
 
     let grid: [[Character]]
-    let placements: [WordPlacement]
     let foundPlacements: [(WordPlacement, Int)]
     let hint: (WordPlacement, Int)?
     let inputMode: InputMode
@@ -19,14 +18,12 @@ struct GridCanvasView: View {
     private let padding: CGFloat = 12
 
     init(grid: [[Character]],
-         placements: [WordPlacement],
          foundPlacements: [(WordPlacement, Int)],
          hint: (WordPlacement, Int)?,
          inputMode: InputMode,
          allowedDirections: [Direction],
          onFinalize: @escaping (GridCell, GridCell) -> Void) {
         self.grid = grid
-        self.placements = placements
         self.foundPlacements = foundPlacements
         self.hint = hint
         self.inputMode = inputMode
