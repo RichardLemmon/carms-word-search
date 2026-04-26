@@ -1,11 +1,20 @@
 // CarmsWordSearch/Sources/Game/GridCanvasView.swift
 import SwiftUI
 
+/// A placement paired with its per-word palette index. Equatable so SwiftUI can
+/// diff `GridCanvasView` properties reliably — a bare `(WordPlacement, Int)` tuple
+/// does NOT conform to Equatable in Swift even when its elements do, which silently
+/// breaks SwiftUI's body re-evaluation when the tuple changes.
+struct PlacementMark: Equatable {
+    let placement: WordPlacement
+    let colorIndex: Int
+}
+
 struct GridCanvasView: View {
 
     let grid: [[Character]]
-    let foundPlacements: [(WordPlacement, Int)]
-    let hint: (WordPlacement, Int)?
+    let foundPlacements: [PlacementMark]
+    let hint: PlacementMark?
     /// The most recently found placement. A change to this triggers a per-letter wave bounce
     /// animation across the word's cells.
     let lastFound: WordPlacement?
@@ -29,8 +38,8 @@ struct GridCanvasView: View {
     private let wavePeakScale: CGFloat = 1.18      // peak scale at the middle of the bounce
 
     init(grid: [[Character]],
-         foundPlacements: [(WordPlacement, Int)],
-         hint: (WordPlacement, Int)?,
+         foundPlacements: [PlacementMark],
+         hint: PlacementMark?,
          lastFound: WordPlacement?,
          inputMode: InputMode,
          allowedDirections: [Direction],
@@ -161,10 +170,10 @@ struct GridCanvasView: View {
     }
 
     private func drawLockPills(in context: GraphicsContext, layout: GridGeometry.Layout) {
-        for (placement, colorIndex) in foundPlacements {
-            let uiColor = WordPalette.color(forIndex: colorIndex)
+        for mark in foundPlacements {
+            let uiColor = WordPalette.color(forIndex: mark.colorIndex)
             let color = Color(uiColor: uiColor.withAlphaComponent(0.55))
-            let cells = placement.cells()
+            let cells = mark.placement.cells()
             guard let first = cells.first, let last = cells.last else { continue }
             let startC = GridGeometry.center(of: first, layout: layout)
             let endC = GridGeometry.center(of: last, layout: layout)
@@ -186,12 +195,12 @@ struct GridCanvasView: View {
     }
 
     private func drawHintGlow(in context: GraphicsContext, layout: GridGeometry.Layout, time: TimeInterval) {
-        guard let (placement, colorIndex) = hint else { return }
-        let uiColor = WordPalette.color(forIndex: colorIndex)
+        guard let mark = hint else { return }
+        let uiColor = WordPalette.color(forIndex: mark.colorIndex)
         let phase = (sin(time * 2 * .pi / 1.2) + 1) / 2
         let alpha = 0.12 + phase * 0.14
         let color = Color(uiColor: uiColor.withAlphaComponent(alpha))
-        let rect = cellRect(placement.start, layout: layout)
+        let rect = cellRect(mark.placement.start, layout: layout)
         let path = Path(roundedRect: rect, cornerRadius: 6)
         context.fill(path, with: .color(color))
     }

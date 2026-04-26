@@ -142,11 +142,11 @@ struct GameScreen: View {
     }
 
     private var gridView: some View {
-        let foundPlacements: [(WordPlacement, Int)] = state.placements
+        let foundPlacements: [PlacementMark] = state.placements
             .filter { state.foundWords.contains($0.word) }
-            .map { ($0, state.colorIndex[$0.word] ?? 0) }
-        let hint: (WordPlacement, Int)? = state.currentHint.map {
-            ($0, state.colorIndex[$0.word] ?? 0)
+            .map { PlacementMark(placement: $0, colorIndex: state.colorIndex[$0.word] ?? 0) }
+        let hint: PlacementMark? = state.currentHint.map {
+            PlacementMark(placement: $0, colorIndex: state.colorIndex[$0.word] ?? 0)
         }
         return GridCanvasView(
             grid: state.grid,
