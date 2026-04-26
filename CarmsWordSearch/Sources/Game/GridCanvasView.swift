@@ -197,12 +197,17 @@ struct GridCanvasView: View {
     private func drawHintGlow(in context: GraphicsContext, layout: GridGeometry.Layout, time: TimeInterval) {
         guard let mark = hint else { return }
         let uiColor = WordPalette.color(forIndex: mark.colorIndex)
-        let phase = (sin(time * 2 * .pi / 1.2) + 1) / 2
-        let alpha = 0.12 + phase * 0.14
-        let color = Color(uiColor: uiColor.withAlphaComponent(alpha))
+        // Pulse over 1.2s. Two synchronized layers: a soft fill and a clearly-visible
+        // colored border. The pastel palette colors are too pale at low alpha to read
+        // as a hint on a white cell — the stroke gives the cell unambiguous "look here"
+        // framing without resorting to anything alarming.
+        let phase = (sin(time * 2 * .pi / 1.2) + 1) / 2  // 0..1..0
+        let fillAlpha = 0.30 + phase * 0.25              // 0.30 .. 0.55
+        let strokeAlpha = 0.65 + phase * 0.30            // 0.65 .. 0.95
         let rect = cellRect(mark.placement.start, layout: layout)
         let path = Path(roundedRect: rect, cornerRadius: 6)
-        context.fill(path, with: .color(color))
+        context.fill(path, with: .color(Color(uiColor: uiColor.withAlphaComponent(fillAlpha))))
+        context.stroke(path, with: .color(Color(uiColor: uiColor.withAlphaComponent(strokeAlpha))), lineWidth: 3)
     }
 
     // MARK: drawing — transient highlights (selection + latched first tap)
