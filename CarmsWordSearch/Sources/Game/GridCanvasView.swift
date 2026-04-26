@@ -5,12 +5,40 @@ struct GridCanvasView: View {
 
     let grid: [[Character]]
     let placements: [WordPlacement]
-    /// (placement, colorIndex) for every found word.
     let foundPlacements: [(WordPlacement, Int)]
-    /// (placement, colorIndex) for the currently-hinted word, if any.
     let hint: (WordPlacement, Int)?
+    let inputMode: InputMode
+    let allowedDirections: [Direction]
+    /// Called when the controller finalizes a selection. Host runs SelectionValidator.match
+    /// and forwards to GameState.
+    let onFinalize: (_ from: GridCell, _ to: GridCell) -> Void
+
+    @StateObject private var controller: GridInputController
+    @State private var dragInProgress: Bool = false
 
     private let padding: CGFloat = 12
+
+    init(grid: [[Character]],
+         placements: [WordPlacement],
+         foundPlacements: [(WordPlacement, Int)],
+         hint: (WordPlacement, Int)?,
+         inputMode: InputMode,
+         allowedDirections: [Direction],
+         onFinalize: @escaping (GridCell, GridCell) -> Void) {
+        self.grid = grid
+        self.placements = placements
+        self.foundPlacements = foundPlacements
+        self.hint = hint
+        self.inputMode = inputMode
+        self.allowedDirections = allowedDirections
+        self.onFinalize = onFinalize
+        _controller = StateObject(wrappedValue: GridInputController(
+            inputMode: inputMode,
+            allowedDirections: allowedDirections,
+            gridSize: max(1, grid.count),
+            onFinalize: onFinalize
+        ))
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -24,15 +52,37 @@ struct GridCanvasView: View {
                 Canvas { context, _ in
                     drawCells(in: context, layout: layout)
                     drawLockPills(in: context, layout: layout)
+                    drawTransientHighlights(in: context, layout: layout)
                     drawLetters(in: context, layout: layout)
                     drawHintGlow(in: context, layout: layout, time: t)
                 }
             }
             .background(Color(red: 0.95, green: 0.93, blue: 0.88))
+            .contentShape(Rectangle())
+            .gesture(dragGesture(layout: layout))
         }
     }
 
-    // MARK: drawing — cells & letters (unchanged from Task 4 except letters call)
+    // MARK: gesture
+
+    private func dragGesture(layout: GridGeometry.Layout) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                guard let cell = GridGeometry.cell(at: value.location, layout: layout, gridSize: grid.count) else { return }
+                if !dragInProgress {
+                    dragInProgress = true
+                    controller.began(at: cell)
+                } else {
+                    controller.moved(to: cell)
+                }
+            }
+            .onEnded { _ in
+                controller.ended()
+                dragInProgress = false
+            }
+    }
+
+    // MARK: drawing — cells, letters, lock pills, hint glow (unchanged from Task 5)
 
     private func drawCells(in context: GraphicsContext, layout: GridGeometry.Layout) {
         let n = grid.count
@@ -66,8 +116,6 @@ struct GridCanvasView: View {
         }
     }
 
-    // MARK: drawing — lock pills
-
     private func drawLockPills(in context: GraphicsContext, layout: GridGeometry.Layout) {
         for (placement, colorIndex) in foundPlacements {
             let uiColor = WordPalette.color(forIndex: colorIndex)
@@ -93,18 +141,33 @@ struct GridCanvasView: View {
         }
     }
 
-    // MARK: drawing — hint glow
-
     private func drawHintGlow(in context: GraphicsContext, layout: GridGeometry.Layout, time: TimeInterval) {
         guard let (placement, colorIndex) = hint else { return }
         let uiColor = WordPalette.color(forIndex: colorIndex)
-        // Soft pulse: 0.12 → 0.26 → 0.12 over 1.2s, matches LetterNode.swift glow.
-        let phase = (sin(time * 2 * .pi / 1.2) + 1) / 2  // 0..1
+        let phase = (sin(time * 2 * .pi / 1.2) + 1) / 2
         let alpha = 0.12 + phase * 0.14
         let color = Color(uiColor: uiColor.withAlphaComponent(alpha))
         let rect = cellRect(placement.start, layout: layout)
         let path = Path(roundedRect: rect, cornerRadius: 6)
         context.fill(path, with: .color(color))
+    }
+
+    // MARK: drawing — transient highlights (selection + latched first tap)
+
+    private func drawTransientHighlights(in context: GraphicsContext, layout: GridGeometry.Layout) {
+        let highlightColor = Color(uiColor: UIColor.systemGray3.withAlphaComponent(0.4))
+        if let path = controller.selectionPath {
+            for cell in path {
+                let rect = cellRect(cell, layout: layout)
+                let p = Path(roundedRect: rect, cornerRadius: 6)
+                context.fill(p, with: .color(highlightColor))
+            }
+        }
+        if let latched = controller.latchedStart {
+            let rect = cellRect(latched, layout: layout)
+            let p = Path(roundedRect: rect, cornerRadius: 6)
+            context.fill(p, with: .color(highlightColor))
+        }
     }
 
     private func cellRect(_ cell: GridCell, layout: GridGeometry.Layout) -> CGRect {
@@ -115,25 +178,4 @@ struct GridCanvasView: View {
             height: layout.cellSide
         )
     }
-}
-
-#Preview("With lock + hint") {
-    let grid: [[Character]] = [
-        ["C", "A", "T", "S"],
-        ["O", "R", "E", "M"],
-        ["W", "B", "I", "P"],
-        ["Z", "E", "R", "O"],
-    ]
-    let placement = WordPlacement(
-        word: "CATS",
-        start: GridCell(row: 0, col: 0),
-        direction: .right
-    )
-    return GridCanvasView(
-        grid: grid,
-        placements: [placement],
-        foundPlacements: [(placement, 1)],
-        hint: (placement, 3)
-    )
-    .frame(width: 400, height: 400)
 }
