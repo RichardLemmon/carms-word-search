@@ -6,6 +6,9 @@ struct GridCanvasView: View {
     let grid: [[Character]]
     let foundPlacements: [(WordPlacement, Int)]
     let hint: (WordPlacement, Int)?
+    /// The most recently found placement. A change to this triggers a per-letter wave bounce
+    /// animation across the word's cells.
+    let lastFound: WordPlacement?
     let inputMode: InputMode
     let allowedDirections: [Direction]
     /// Called when the controller finalizes a selection. Host runs SelectionValidator.match
@@ -14,18 +17,28 @@ struct GridCanvasView: View {
 
     @StateObject private var controller: GridInputController
     @State private var dragInProgress: Bool = false
+    /// Append-only queue of (placement, foundAt) entries. Older entries are pruned on each
+    /// new find. Each entry drives a per-letter scale bounce in `drawLetters`.
+    @State private var animatingWords: [(WordPlacement, Date)] = []
 
     private let padding: CGFloat = 12
+
+    // Letter-wave timing/shape constants. Tuned for a celebratory-but-calm bounce.
+    private let waveStagger: TimeInterval = 0.08   // delay between each letter's onset
+    private let waveDuration: TimeInterval = 0.32  // duration of each letter's individual bounce
+    private let wavePeakScale: CGFloat = 1.18      // peak scale at the middle of the bounce
 
     init(grid: [[Character]],
          foundPlacements: [(WordPlacement, Int)],
          hint: (WordPlacement, Int)?,
+         lastFound: WordPlacement?,
          inputMode: InputMode,
          allowedDirections: [Direction],
          onFinalize: @escaping (GridCell, GridCell) -> Void) {
         self.grid = grid
         self.foundPlacements = foundPlacements
         self.hint = hint
+        self.lastFound = lastFound
         self.inputMode = inputMode
         self.allowedDirections = allowedDirections
         self.onFinalize = onFinalize
@@ -51,12 +64,19 @@ struct GridCanvasView: View {
                     drawLockPills(in: context, layout: layout)
                     drawTransientHighlights(in: context, layout: layout)
                     drawHintGlow(in: context, layout: layout, time: t)
-                    drawLetters(in: context, layout: layout)
+                    drawLetters(in: context, layout: layout, time: t)
                 }
             }
             .background(Color(red: 0.95, green: 0.93, blue: 0.88))
             .contentShape(Rectangle())
             .gesture(dragGesture(layout: layout))
+        }
+        .onChange(of: lastFound) { _, newValue in
+            guard let newValue else { return }
+            animatingWords.append((newValue, Date()))
+            // Prune entries that are well past their animation window.
+            let cutoff = Date().addingTimeInterval(-2.0)
+            animatingWords.removeAll { $0.1 < cutoff }
         }
     }
 
@@ -95,11 +115,13 @@ struct GridCanvasView: View {
         }
     }
 
-    private func drawLetters(in context: GraphicsContext, layout: GridGeometry.Layout) {
+    private func drawLetters(in context: GraphicsContext, layout: GridGeometry.Layout, time: TimeInterval) {
         let n = grid.count
+        let now = Date(timeIntervalSinceReferenceDate: time)
         for r in 0..<n {
             for c in 0..<n {
-                let center = GridGeometry.center(of: GridCell(row: r, col: c), layout: layout)
+                let cell = GridCell(row: r, col: c)
+                let center = GridGeometry.center(of: cell, layout: layout)
                 let glyph = String(grid[r][c])
                 let text = Text(glyph)
                     .font(.system(size: layout.cellSide * 0.55, weight: .bold, design: .default))
@@ -108,9 +130,34 @@ struct GridCanvasView: View {
                 let measured = resolved.measure(in: CGSize(width: layout.cellSide, height: layout.cellSide))
                 let drawAt = CGPoint(x: center.x - measured.width / 2,
                                      y: center.y - measured.height / 2)
-                context.draw(resolved, at: drawAt, anchor: .topLeading)
+
+                let scale = letterScale(for: cell, at: now)
+                if scale == 1.0 {
+                    context.draw(resolved, at: drawAt, anchor: .topLeading)
+                } else {
+                    var ctx = context
+                    ctx.translateBy(x: center.x, y: center.y)
+                    ctx.scaleBy(x: scale, y: scale)
+                    ctx.translateBy(x: -center.x, y: -center.y)
+                    ctx.draw(resolved, at: drawAt, anchor: .topLeading)
+                }
             }
         }
+    }
+
+    /// Returns the scale factor for this cell's letter. 1.0 unless the cell is part of a word
+    /// that's currently mid-wave. The bounce traces the word in placement-cells order.
+    private func letterScale(for cell: GridCell, at now: Date) -> CGFloat {
+        for (placement, foundAt) in animatingWords {
+            let cells = placement.cells()
+            guard let index = cells.firstIndex(of: cell) else { continue }
+            let elapsed = now.timeIntervalSince(foundAt) - Double(index) * waveStagger
+            guard elapsed >= 0, elapsed <= waveDuration else { continue }
+            let phase = elapsed / waveDuration  // 0..1
+            let bell = sin(phase * .pi)         // 0..1..0
+            return 1.0 + (wavePeakScale - 1.0) * CGFloat(bell)
+        }
+        return 1.0
     }
 
     private func drawLockPills(in context: GraphicsContext, layout: GridGeometry.Layout) {

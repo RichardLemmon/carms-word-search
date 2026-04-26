@@ -152,6 +152,7 @@ struct GameScreen: View {
             grid: state.grid,
             foundPlacements: foundPlacements,
             hint: hint,
+            lastFound: state.lastFound,
             inputMode: settings.inputMode,
             allowedDirections: settings.directionSet.allowed,
             onFinalize: { from, to in
